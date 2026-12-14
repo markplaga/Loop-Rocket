@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Loop Rocket</title>
+<meta name="claude:search" content="Loop Rocket is a 3D toy race track game. You hold a button to charge a spring launcher, send a shiny red die-cast style car through spinning-wheel boosters and around a vertical loop, then try to stop it on a yellow parking box. Too slow and the car falls off the top of the loop; too fast and it flips over the end wall. Works with touch, mouse or keyboard, with chase, wide and driver camera views.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--navy:#1d2b4f;--yel:#ffd21f;--red:#e2533c;--blue:#1677ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f2;color:#fff;font:600 16px/1.4 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.top{top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.card{background:rgba(29,43,79,.88);border-radius:16px;padding:10px 16px;box-shadow:0 6px 20px rgba(0,0,0,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.brand{font:400 clamp(20px,4vw,30px)/1 Bungee,Impact,sans-serif;color:var(--yel);letter-spacing:.5px;margin:0 0 6px;text-shadow:0 3px 0 var(--red)}
+.spd{display:flex;align-items:baseline;gap:6px}
+#speed{font:400 clamp(34px,7vw,52px)/1 Bungee,Impact,sans-serif;font-variant-numeric:tabular-nums;min-width:2.2ch}
+.unit{font-weight:800;color:#c9d6f2;font-size:14px}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.best{text-align:right}
+.best small{display:block;color:#c9d6f2;font-size:13px}
+#best{font:400 26px/1 Bungee,Impact,sans-serif;color:var(--yel)}
+button{font:800 16px/1 Nunito,system-ui,sans-serif;border:0;border-radius:14px;min-height:48px;padding:0 18px;color:var(--navy);background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25);cursor:pointer;pointer-events:auto;touch-action:none}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+#sound{min-height:44px;font-size:14px;background:rgba(255,255,255,.92)}
+.bottom{bottom:calc(env(safe-area-inset-bottom) + 14px);left:calc(env(safe-area-inset-left) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;flex-direction:column;align-items:center;gap:10px}
+#hint{max-width:520px;text-align:center;font-weight:800;font-size:15px;padding:8px 14px;border-radius:12px;background:rgba(29,43,79,.78)}
+#hint[hidden]{display:none}
+#power{width:min(460px,92%);height:16px;border-radius:9px;background:rgba(29,43,79,.75);border:2px solid rgba(255,255,255,.85);position:relative;overflow:visible}
+#powerFill{position:absolute;inset:0 auto 0 0;width:0;border-radius:7px;background:linear-gradient(90deg,#3ad07a,var(--yel) 55%,var(--red))}
+#power.live{box-shadow:0 0 0 4px rgba(255,210,31,.35)}
+#lastMark{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px;box-shadow:0 0 0 1px var(--navy)}
+#lastMark[hidden]{display:none}
+.row{display:flex;gap:10px;align-items:center;justify-content:center;width:100%}
+#launch{min-height:64px;min-width:min(260px,52vw);font:400 clamp(17px,3.6vw,22px)/1 Bungee,Impact,sans-serif;background:var(--yel);color:var(--navy);box-shadow:0 5px 0 #b8900a}
+#launch:disabled{opacity:.55}
+#viewBtn,#reset{background:#fff}
+#result{position:fixed;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);width:min(420px,90vw);text-align:center;background:#fff;color:var(--navy);border-radius:22px;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.3);border-top:10px solid var(--yel)}
+#result[data-kind=crash]{border-top-color:var(--red)}
+#result[data-kind=slow]{border-top-color:#8aa0c8}
+#result[hidden]{display:none}
+#rTitle{font:400 clamp(24px,5vw,32px)/1.05 Bungee,Impact,sans-serif;margin:0 0 8px}
+#rText{margin:0 0 10px;font-size:16px}
+.stars{font-size:38px;line-height:1;letter-spacing:6px;color:#dfe4ee}
+.stars .on{color:var(--yel);text-shadow:0 2px 0 #b8900a}
+.pts{margin:6px 0 4px;font-size:16px}.pts b{font:400 26px Bungee,Impact,sans-serif;color:var(--red)}
+#again{margin-top:8px;background:var(--navy);color:#fff;min-width:160px}
+.keys{color:#c9d6f2;font-size:12px;margin-top:6px}
+@media (max-height:520px){#hint{display:none}.brand{font-size:18px}#speed{font-size:32px}}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</head>
+<body>
+<div id="view" aria-label="3D toy track"></div>
+<div class="hud top">
+  <div class="card">
+    <h1 class="brand">Loop Rocket</h1>
+    <div class="spd"><span id="speed">0</span><span class="unit">mph</span></div>
+  </div>
+  <div class="right">
+    <div class="card best"><small>Best parking</small><span id="best">0</span></div>
+    <button id="sound" type="button" aria-pressed="true">Sound on</button>
+  </div>
+</div>
+<div class="hud bottom">
+  <div id="hint">Hold to charge, let go to launch. Clear the loop, then stop the car on the yellow PARK box.<div class="keys">Keyboard: hold Space to launch, R reset, C camera, M sound</div></div>
+  <div id="power" aria-hidden="true"><div id="powerFill"></div><div id="lastMark" hidden></div></div>
+  <div class="row">
+    <button id="viewBtn" type="button">Chase view</button>
+    <button id="launch" type="button">Hold to launch</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+</div>
+<div id="result" hidden role="dialog" aria-live="polite">
+  <h2 id="rTitle"></h2>
+  <p id="rText"></p>
+  <div id="rExtra"></div>
+  <button id="again" type="button">Go again</button>
+</div>
+<div id="loading" class="hud" style="inset:0;display:grid;place-items:center;font:400 24px Bungee,Impact,sans-serif;color:#1d2b4f">Building the track…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+/*CORE*/
+/*GAME*/
+{
+  const go = () => { const l = document.getElementById('loading'); try { startGame(); if (l) l.remove(); } catch (e) { if (l) l.textContent = 'Sorry, 3D could not start here: ' + e.message; console.error(e); } };
+  const fontReady = document.fonts && document.fonts.load ? document.fonts.load('48px "Bungee"') : Promise.resolve();
+  Promise.race([fontReady, new Promise(r => setTimeout(r, 1500))]).then(go, go);
+}
+</script>
+</body>
+</html>
